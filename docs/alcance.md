@@ -1,6 +1,6 @@
 # Alcance del Proyecto: LineUp de Fertilizantes – Puertos Argentinos
 
-> **Versión:** 1.8  
+> **Versión:** 1.9  
 > **Estado:** Borrador funcional consolidado  
 > **Fecha de revisión:** 13/12/2026  
 > **Fuente inicial:** ISA Independent – Line Up  
@@ -286,7 +286,7 @@ El `IdInstancia` deberá cumplir las siguientes reglas:
 - Será único.
 - No dependerá de las fechas estimadas publicadas por ISA.
 - No cambiará mientras esa instancia continúe publicada.
-- Se conservará aunque cambien ETA, ETB, ETS, cantidad, muelle u otros datos que no alteren la PKeyBase.
+- Se conservará aunque cambien ETA, ETB, ETS, `Berth`, `Dest/Orig.`, `Area`, `Remarks` u otros campos que no formen parte de la PKeyBase.
 - Cuando la operación desaparezca y posteriormente vuelva a aparecer, se generará un nuevo `IdInstancia`, aunque la PKeyBase sea idéntica a una registrada anteriormente.
 
 La cantidad sí forma parte de PKeyBase. Por lo tanto, si cambia la cantidad normalizada, se generará una nueva PKeyBase y se aplicará el procedimiento de baja y alta correspondiente.
@@ -472,21 +472,13 @@ Cuando una fecha normalizada sea válida, el campo de motivo correspondiente que
 Se aplicarán las siguientes reglas:
 
 1. **Fecha completa:** cuando ISA informe día, mes y año, se utilizará esa fecha directamente. No se modificará el año informado por la fuente.
-
 2. **Fecha sin año con fechas completas disponibles:** cuando al menos una de las tres fechas informe día, mes y año, se utilizará como referencia para inferir el año de las fechas que solamente informen día y mes.
-
 3. **Secuencia cronológica:** la inferencia deberá respetar ETA ≤ ETB ≤ ETS y contemplar los cambios de año calendario.
-
 4. **Más de una fecha completa:** todas las fechas completas publicadas por ISA deberán ser compatibles entre sí. Las fechas parciales se inferirán tomando esas referencias y la secuencia cronológica.
-
 5. **Ambigüedad:** si no existe una única inferencia razonable, no se asignará un año arbitrariamente. La fecha normalizada quedará vacía, el motivo será `NOINF` y se registrará la situación en `ObservacionValidacion`.
-
 6. **Ninguna fecha informa el año:** si las tres fechas carecen de año, se considerarán válidos los meses que coincidan con el mes de la consulta o con alguno de los tres meses calendario siguientes. Se inferirá el año correspondiente y se verificará la secuencia cronológica.
-
 7. **Fecha TBC:** cuando ISA publique expresamente `TBC`, se conservará ese valor original y no se intentará inferir una fecha. El campo normalizado quedará vacío y el motivo será `TBC`.
-
 8. **Fecha ausente o ilegible:** cuando la fecha esté vacía, tenga un formato inválido o no pueda interpretarse, el campo normalizado quedará vacío y el motivo será `NOINF`.
-
 9. **Inconsistencia cronológica:** cuando las fechas completas informadas por ISA contradigan la secuencia ETA ≤ ETB ≤ ETS, se conservarán los valores publicados y se registrará una inconsistencia. La operación quedará pendiente de clasificación.
 
 #### 5.2.3. Criterio para inferir el año
@@ -1151,7 +1143,7 @@ Antes de considerar terminado el MVP, deberán validarse como mínimo los siguie
 | 14 | Una operación desaparece de una consulta completa y exitosa. | Se genera `BAJA` y se retira la instancia de `LineUpActual`. |
 | 15 | Una operación desaparece de una consulta incompleta o fallida. | No se genera ninguna baja automática. |
 | 16 | Una consulta no presenta diferencias. | No se modifican `LineUpActual` ni `LineUpHistorialCambios`. |
-| 17 | Cambia un campo que no forma parte de PKeyBase, como cantidad de observaciones o muelle. | Se genera `MODIFICACION` y se conservan el valor anterior y el nuevo. |
+| 17 | Cambia un campo que no forma parte de PKeyBase, como `Berth` o `Remarks`. | Se genera `MODIFICACION` y se conservan el valor anterior y el nuevo. |
 | 18 | Una operación pasa de `EN CURSO` a `FINALIZADA` por el paso del tiempo. | Se actualiza el estado y se genera `CAMBIO_ESTADO`. |
 | 19 | Las tres fechas están completas y son anteriores a la fecha de referencia. | Se clasifica como `FINALIZADA`. |
 | 20 | Existe una fecha TBC. | Se conserva TBC, la fecha normalizada queda vacía y el motivo es `TBC`. |
@@ -1169,27 +1161,16 @@ Antes de considerar terminado el MVP, deberán validarse como mínimo los siguie
 El desarrollo deberá respetar los siguientes principios:
 
 1. **Conservar el origen:** los datos publicados por ISA no se sobrescriben con información normalizada o inferida.
-
 2. **Separar datos originales y calculados:** las transformaciones deben realizarse en campos adicionales.
-
 3. **No inventar información:** cuando una fecha o cantidad no pueda determinarse de manera confiable, deberá quedar identificada como pendiente o no inferible.
-
 4. **Mantener trazabilidad:** todo cambio significativo deberá poder explicarse a partir de los valores anteriores, nuevos y la fecha de detección.
-
 5. **Evitar falsas bajas:** una consulta incompleta o fallida nunca podrá utilizarse para concluir que una operación desapareció.
-
 6. **Separar estados:** el estado operativo de una operación no determina si continúa publicada por ISA.
-
 7. **Actualizar solamente ante diferencias:** las listas operativas no deben modificarse innecesariamente en cada consulta.
-
 8. **Distinguir apariciones:** una misma PKeyBase puede tener diferentes instancias históricas, cada una con su propio IdInstancia y PKey.
-
 9. **No utilizar fechas estimadas como identidad:** las fechas pueden cambiar durante la vida de una operación. La identidad debe mantenerse estable mientras la instancia continúe publicada.
-
 10. **Utilizar Quantity como componente de identidad:** un cambio en la cantidad normalizada genera una nueva PKeyBase y, por lo tanto, una baja y un alta.
-
 11. **Evitar duplicados en el estado actual:** `LineUpActual` debe contener una sola fila por instancia activa.
-
 12. **Diseñar para evolucionar:** la solución deberá permitir incorporar nuevas fuentes y funcionalidades sin tener que reconstruir el modelo de datos desde cero.
 
 ---
